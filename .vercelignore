@@ -1,0 +1,18 @@
+# Keep local data, secrets and build output out of Vercel uploads.
+node_modules
+.next
+.env*
+*.db
+local.db*
+docs/temp.zip
+docs/temp_extracted
+admin_out.html
+kpi_out.html
+error_log.txt
+tsconfig.tsbuildinfo
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# UI proposal mockups (images + generator), not part of the app
+docs/ui-proposal

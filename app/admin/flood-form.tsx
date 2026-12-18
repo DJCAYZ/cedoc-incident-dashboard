@@ -36,18 +36,8 @@ const barangayNames = [
   "Santa Lucia", "Tibagan", "West Crame",
 ];
 
-export function isWaterRelatedEvent(sessionName: string): boolean {
-  const lower = sessionName.toLowerCase();
-  return (
-    lower.includes("typhoon") ||
-    lower.includes("super typhoon") ||
-    lower.includes("rain") ||
-    lower.includes("flood") ||
-    lower.includes("bagyo") ||
-    lower.includes("habagat") ||
-    lower.includes("storm")
-  );
-}
+import { isWaterRelatedEvent } from "@/lib/incidents";
+export { isWaterRelatedEvent };
 
 function PaginationBar({ currentPage, totalItems, itemsPerPage, onPageChange }: { currentPage: number, totalItems: number, itemsPerPage: number, onPageChange: (p: number) => void }) {
     const totalPages = Math.ceil(totalItems / itemsPerPage);

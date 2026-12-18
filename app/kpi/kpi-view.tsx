@@ -5,20 +5,23 @@ import { generateWordReport } from "../ai-actions";
 import { useRouter } from "next/navigation";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, AreaChart, Area } from "recharts";
 import dayjs from "dayjs";
+import { fmt } from "@/lib/time";
 import { useState } from "react";
-import { SeverityBadge } from "../dashboard-view";
+import { SeverityBadge } from "@/components/severity";
 import { Download } from "lucide-react";
 
 export function KpiView({
     initialIncidents,
     sessions,
     initialRange,
-    initialSessionId
+    initialSessionId,
+    aiEnabled
 }: {
     initialIncidents: Incident[],
     sessions: Session[],
     initialRange: string,
-    initialSessionId?: number
+    initialSessionId?: number,
+    aiEnabled: boolean
 }) {
     const router = useRouter();
     const [range, setRange] = useState(initialRange);
@@ -217,7 +220,7 @@ export function KpiView({
     // 4. Incidents by Hour
     const hourCounts = Array.from({ length: 24 }, (_, i) => ({ hour: `${i}:00`, count: 0 }));
     initialIncidents.forEach(inc => {
-        const h = dayjs(inc.created_at).hour();
+        const h = Number(fmt(inc.created_at, "H"));
         hourCounts[h].count += 1;
     });
 
@@ -260,14 +263,16 @@ export function KpiView({
 
                 {sessionId && (
                     <div className="ml-auto flex gap-2">
-                        <button 
-                            onClick={handleAiDownload} 
+                        {aiEnabled && (
+                        <button
+                            onClick={handleAiDownload}
                             disabled={isGeneratingAI || isDownloading}
                             className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-md font-bold transition-all disabled:opacity-50 shadow-lg shadow-purple-500/20"
                         >
                             <Download size={18} />
                             {isGeneratingAI ? "AI is writing..." : "AI Word Report"}
                         </button>
+                        )}
                         <button 
                             onClick={handleDownloadReport} 
                             disabled={isDownloading || isGeneratingAI}
@@ -403,7 +408,7 @@ export function KpiView({
                             {initialIncidents.map(inc => (
                                 <tr key={inc.id} className="border-b border-slate-700/50 hover:bg-slate-700/30 transition-colors">
                                     <td className="py-3 px-2 text-slate-300 whitespace-nowrap">
-                                        {dayjs(inc.created_at).format("MMM D, HH:mm")}
+                                        {fmt(inc.created_at, "MMM D, HH:mm")}
                                     </td>
                                     <td className="py-3 px-2 text-slate-500 font-mono text-xs">{inc.session_id}</td>
                                     <td className="py-3 px-2 font-medium text-white">{inc.name}</td>

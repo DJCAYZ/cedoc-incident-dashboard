@@ -1,0 +1,19 @@
+node_modules
+.next
+.git
+.env*
+*.db
+local.db*
+tsconfig.tsbuildinfo
+next-env.d.ts
+docs/temp.zip
+docs/temp_extracted
+admin_out.html
+kpi_out.html
+error_log.txt
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# UI proposal mockups (images + generator), not part of the app
+docs/ui-proposal

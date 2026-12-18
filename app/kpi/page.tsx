@@ -1,12 +1,14 @@
 import { getKpiData, getAllSessions, getIncidents } from "../actions";
 import { KpiView } from "./kpi-view";
 import Link from "next/link";
+import { UserMenu } from "@/components/user-menu";
+import { aiReportsEnabled } from "@/lib/features";
 
 export default async function KpiPage({ searchParams }: { searchParams: Promise<{ range?: string, session?: string }> }) {
     const resolvedParams = await searchParams;
     const range = (resolvedParams.range || "daily") as 'daily' | 'weekly' | 'monthly' | 'yearly';
     const sessionId = resolvedParams.session ? Number(resolvedParams.session) : undefined;
-    
+
     // We fetch either KPI aggregated data or session specific data based on filters
     const incidents = sessionId ? await getIncidents(sessionId) : await getKpiData(range);
     const sessions = await getAllSessions();
@@ -18,11 +20,12 @@ export default async function KpiPage({ searchParams }: { searchParams: Promise<
                 <div className="flex gap-6 items-center">
                     <Link href="/" className="text-2xl font-bold text-slate-300 hover:text-white transition-colors">Live Feed</Link>
                     <Link href="/admin" className="text-2xl font-bold text-slate-300 hover:text-white transition-colors">Admin Portal</Link>
+                    <UserMenu />
                 </div>
             </div>
 
             <div className="flex-1 overflow-hidden p-8">
-                <KpiView initialIncidents={incidents} sessions={sessions} initialRange={range} initialSessionId={sessionId} />
+                <KpiView initialIncidents={incidents} sessions={sessions} initialRange={range} initialSessionId={sessionId} aiEnabled={aiReportsEnabled()} />
             </div>
         </div>
     );

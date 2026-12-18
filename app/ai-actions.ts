@@ -4,8 +4,15 @@ import { getEventReportData } from "./actions";
 import fs from "fs/promises";
 import path from "path";
 import PizZip from "pizzip";
+import { requireUser } from "@/lib/auth";
+import { aiReportsEnabled } from "@/lib/features";
 
 export async function generateWordReport(sessionId: number): Promise<string> {
+    await requireUser();
+    if (!aiReportsEnabled()) {
+        throw new Error("AI reports are only available on the CEDOC office system, not the online version.");
+    }
+
     // 1. Fetch fresh data
     const data = await getEventReportData(sessionId);
 
@@ -61,7 +68,8 @@ ${incidentBreakdown}
     // 3. Call Ollama
     let aiText = "";
     try {
-        const response = await fetch("http://127.0.0.1:11434/api/generate", {
+        const ollamaUrl = process.env.OLLAMA_URL ?? "http://127.0.0.1:11434";
+        const response = await fetch(`${ollamaUrl}/api/generate`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

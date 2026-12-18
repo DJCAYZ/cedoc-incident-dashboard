@@ -5,6 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Button } from "@/components/ui/button";
 import { Map, Sun, Moon } from "lucide-react";
+import { createBasemap, setBasemapTheme } from "@/lib/basemap";
 import sanjuanGeoRaw from "../../public/map/sanjuan.json";
 
 export default function LocationPickerMap({ lat, lng, onChange, onClose }: { lat: number | null, lng: number | null, onChange: (lat: number, lng: number) => void, onClose: () => void }) {
@@ -17,7 +18,7 @@ export default function LocationPickerMap({ lat, lng, onChange, onClose }: { lat
 
     useEffect(() => {
         if (tileLayerRef.current) {
-            tileLayerRef.current.setUrl(`https://{s}.basemaps.cartocdn.com/${mapTheme}_all/{z}/{x}/{y}{r}.png`);
+            setBasemapTheme(tileLayerRef.current, mapTheme);
         }
     }, [mapTheme]);
 
@@ -33,9 +34,7 @@ export default function LocationPickerMap({ lat, lng, onChange, onClose }: { lat
             15
         );
 
-        tileLayerRef.current = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${mapTheme}_all/{z}/{x}/{y}{r}.png`, {
-            maxZoom: 19,
-        }).addTo(leafletMap.current);
+        tileLayerRef.current = createBasemap(mapTheme).addTo(leafletMap.current);
 
         // Fix leaflet default icon issue without images
         delete (L.Icon.Default.prototype as any)._getIconUrl;

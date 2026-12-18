@@ -4,21 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useQuery } from "@tanstack/react-query";
-import { getIncidents, Session } from "./actions";
+import { getDashboardData, Session } from "./actions";
+import { incidentLatLng } from "@/lib/incident-position";
+import { escapeHtml, mapNameFromBarangay } from "@/lib/incidents";
 import dayjs from "dayjs";
 import { Sun, Moon } from "lucide-react";
+import { createBasemap, setBasemapTheme } from "@/lib/basemap";
 
 // Static map data imports
-import streetsDataRaw from "../public/map/streets.json";
-import barangaysDataRaw from "../public/map/barangays.json";
 import sanjuanGeoRaw from "../public/map/sanjuan.json";
 import sanjuanStreetsRaw from "../public/map/sanjuan-streets.json";
 import sanJuanRiverRaw from "../public/map/san-juan-river.json";
 import ermitanoCreekRaw from "../public/map/ermitano-creek.json";
 import maytunasCreekRaw from "../public/map/maytunas-creek.json";
 
-const streetsData = streetsDataRaw as any;
-const barangaysData = barangaysDataRaw as any;
 const sanjuanGeo = sanjuanGeoRaw as any;
 const sanjuanStreets = sanjuanStreetsRaw as any;
 
@@ -27,28 +26,6 @@ const wrapFeature = (geometry: any, name: string) => ({
     properties: { name },
     geometry
 });
-
-// Pre-compute street geometry map from real OSM data (sanjuan-streets.json)
-const streetGeometryMap: Record<string, [number, number][]> = {};
-if (sanjuanStreets && sanjuanStreets.features) {
-    sanjuanStreets.features.forEach((feature: any) => {
-        if (!feature.properties?.name) return;
-        const name = feature.properties.name.toLowerCase().trim();
-        let coords: [number, number][] = [];
-        if (feature.geometry.type === "LineString") {
-            coords = feature.geometry.coordinates;
-        } else if (feature.geometry.type === "MultiLineString") {
-            coords = feature.geometry.coordinates.flat();
-        }
-        if (coords.length > 0) {
-            if (streetGeometryMap[name]) {
-                streetGeometryMap[name] = streetGeometryMap[name].concat(coords);
-            } else {
-                streetGeometryMap[name] = coords;
-            }
-        }
-    });
-}
 
 const severityColor = (severity: string) => {
     if (severity.includes("Critical")) return "#ef4444";
@@ -64,11 +41,13 @@ export function IncidentMap({ session }: { session: Session }) {
     const incidentsLayerRef = useRef<L.LayerGroup | null>(null);
     const tileLayerRef = useRef<L.TileLayer | null>(null);
 
-    const { data: incidents = [] } = useQuery({
-        queryKey: ["incidents", session.id],
-        queryFn: () => getIncidents(session.id),
-        refetchInterval: 3000,
+    // Same query (and cache entry) as the wall dashboard, so opening this map adds no requests.
+    const { data } = useQuery({
+        queryKey: ["dashboard", session.id],
+        queryFn: () => getDashboardData(session.id),
+        refetchInterval: 10_000,
     });
+    const incidents = data?.incidents ?? [];
 
     const [statusFilter, setStatusFilter] = useState<"All" | "Active" | "Closed">("Active");
     const [mapTheme, setMapTheme] = useState<"dark" | "light">("light");
@@ -86,11 +65,7 @@ export function IncidentMap({ session }: { session: Session }) {
         const map = L.map(mapRef.current, { zoomControl: true }).setView([14.602, 121.035], 15);
         mapInstance.current = map;
 
-        tileLayerRef.current = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 20
-        }).addTo(map);
+        tileLayerRef.current = createBasemap(mapTheme).addTo(map);
 
         // Layer order matters — add choropleth first (bottom), incidents last (top)
         choroplethLayerRef.current = L.layerGroup().addTo(map);
@@ -131,10 +106,7 @@ export function IncidentMap({ session }: { session: Session }) {
     // Theme toggle effect
     useEffect(() => {
         if (tileLayerRef.current) {
-            const url = mapTheme === 'dark' 
-                ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-                : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-            tileLayerRef.current.setUrl(url);
+            setBasemapTheme(tileLayerRef.current, mapTheme);
         }
     }, [mapTheme]);
 
@@ -148,7 +120,8 @@ export function IncidentMap({ session }: { session: Session }) {
 
             const counts: Record<string, number> = {};
             filteredIncidents.forEach(inc => {
-                counts[inc.barangay] = (counts[inc.barangay] || 0) + 1;
+                const key = mapNameFromBarangay(inc.barangay);
+                counts[key] = (counts[key] || 0) + 1;
             });
 
             L.geoJSON(sanjuanGeo, {
@@ -178,7 +151,7 @@ export function IncidentMap({ session }: { session: Session }) {
                     const subColor = mapTheme === 'dark' ? '#94a3b8' : '#64748b';
                     
                     layer.bindTooltip(
-                        `<div style="font-family: 'Inter', sans-serif; font-weight: 600; font-size: 11px; padding: 4px 10px; border-radius: 20px; background: ${bg}; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid ${border}; color: ${color}; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center;">${name}<br/><span style="font-size:9px; font-weight: 500; color:${subColor}; margin-top: 2px; display: block;">${count} incident${count !== 1 ? 's' : ''}</span></div>`,
+                        `<div style="font-family: 'Inter', sans-serif; font-weight: 600; font-size: 11px; padding: 4px 10px; border-radius: 20px; background: ${bg}; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid ${border}; color: ${color}; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center;">${escapeHtml(name)}<br/><span style="font-size:9px; font-weight: 500; color:${subColor}; margin-top: 2px; display: block;">${count} incident${count !== 1 ? 's' : ''}</span></div>`,
                         { direction: "center", permanent: true, opacity: 1, className: "bg-transparent border-none shadow-none p-0" }
                     );
                 }
@@ -190,66 +163,9 @@ export function IncidentMap({ session }: { session: Session }) {
         incidentsLayerRef.current.clearLayers();
 
         filteredIncidents.forEach(inc => {
-            let lat = 0, lng = 0;
-            let isCentroidFallback = false;
-
-            if (inc.latitude !== null && inc.longitude !== null && inc.latitude !== undefined) {
-                // Priority 1: Exact map pin dropped by admin
-                lat = inc.latitude;
-                lng = inc.longitude;
-            } else {
-                // Priority 2: Fall back to street and barangay distance logic
-                // 1. Get Barangay Centroid
-                const bgy = barangaysData.barangays.find((b: any) => b.name === inc.barangay);
-                const bgyLat = bgy?.coordinates ? bgy.coordinates[0] : null;
-                const bgyLng = bgy?.coordinates ? bgy.coordinates[1] : null;
-
-                // 2. Attempt street-level coordinate resolution
-                const streetName = inc.location.split(",")[0].trim().toLowerCase();
-                let matchedCoords = streetGeometryMap[streetName];
-            
-            if (!matchedCoords) {
-                const fuzzyMatch = Object.keys(streetGeometryMap).find(k => k.includes(streetName) || streetName.includes(k));
-                if (fuzzyMatch) matchedCoords = streetGeometryMap[fuzzyMatch];
-            }
-
-            if (matchedCoords && matchedCoords.length > 0 && bgyLat && bgyLng) {
-                // Sort points by distance to barangay centroid to keep the pin inside the correct barangay
-                // GeoJSON coords are [lng, lat]
-                const sorted = [...matchedCoords].sort((a, b) => {
-                    const distA = Math.pow(a[1] - bgyLat, 2) + Math.pow(a[0] - bgyLng, 2);
-                    const distB = Math.pow(b[1] - bgyLat, 2) + Math.pow(b[0] - bgyLng, 2);
-                    return distA - distB;
-                });
-                
-                // Take top 5 closest points to spread out identical incidents on the same segment
-                const closestPoints = sorted.slice(0, 5);
-                const index = inc.id % closestPoints.length;
-                lng = closestPoints[index][0];
-                lat = closestPoints[index][1];
-            } else if (matchedCoords && matchedCoords.length > 0) {
-                // Fallback if barangay centroid is missing
-                const index = inc.id % matchedCoords.length;
-                lng = matchedCoords[index][0];
-                lat = matchedCoords[index][1];
-            } else if (bgyLat && bgyLng) {
-                // Fallback to barangay centroid if street not found
-                lat = bgyLat;
-                lng = bgyLng;
-                isCentroidFallback = true;
-            }
-            } // Close the else block for Priority 2
-
-            if (!lat || !lng) return;
-
-            // Apply jitter if it's a fallback to prevent stacking
-            if (isCentroidFallback) {
-                // ~30-100m spread using incident ID as seed
-                const angle = (inc.id * 137.508) % 360; // golden angle
-                const radius = 0.0003 + (inc.id % 7) * 0.0001;
-                lat += radius * Math.cos(angle * Math.PI / 180);
-                lng += radius * Math.sin(angle * Math.PI / 180);
-            }
+            const position = incidentLatLng(inc);
+            if (!position) return;
+            const [lat, lng] = position;
 
             const color = severityColor(inc.severity);
 
@@ -278,19 +194,19 @@ export function IncidentMap({ session }: { session: Session }) {
             const popupHtml = `
                 <div style="font-family:'Fira Code',monospace;background:#0f172a;color:#e2e8f0;min-width:220px;border-radius:12px;overflow:hidden;">
                     <div style="background:${color}18;border-bottom:1px solid ${color}40;padding:10px 14px;">
-                        <div style="font-size:10px;color:#94a3b8;margin-bottom:4px;text-transform:uppercase;letter-spacing:.08em;">${dayjs(inc.created_at).format("MMM D, YYYY — hh:mm A")}</div>
-                        <div style="font-size:15px;font-weight:700;color:#f8fafc;">${inc.name}</div>
-                        <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${inc.type || ""}</div>
+                        <div style="font-size:10px;color:#94a3b8;margin-bottom:4px;text-transform:uppercase;letter-spacing:.08em;">${escapeHtml(dayjs(inc.created_at).format("MMM D, YYYY — hh:mm A"))}</div>
+                        <div style="font-size:15px;font-weight:700;color:#f8fafc;">${escapeHtml(inc.name)}</div>
+                        <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${escapeHtml(inc.type || "")}</div>
                     </div>
                     <div style="padding:10px 14px;display:flex;flex-direction:column;gap:6px;">
                         <div style="display:flex;gap:6px;align-items:center;">
-                            <span style="background:${color}20;color:${color};border:1px solid ${color}50;border-radius:5px;padding:2px 8px;font-size:10px;font-weight:700;text-transform:uppercase;">${inc.severity}</span>
-                            <span style="background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:5px;padding:2px 8px;font-size:10px;text-transform:uppercase;">${inc.status}</span>
+                            <span style="background:${color}20;color:${color};border:1px solid ${color}50;border-radius:5px;padding:2px 8px;font-size:10px;font-weight:700;text-transform:uppercase;">${escapeHtml(inc.severity)}</span>
+                            <span style="background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:5px;padding:2px 8px;font-size:10px;text-transform:uppercase;">${escapeHtml(inc.status)}</span>
                         </div>
-                        <div style="font-size:12px;"><span style="color:#64748b;">📍 </span>${inc.location}</div>
-                        <div style="font-size:12px;"><span style="color:#64748b;">🏘️ </span>${inc.barangay}</div>
-                        <div style="font-size:12px;"><span style="color:#64748b;">🚒 </span>${inc.responding_unit || "Unassigned"}</div>
-                        ${inc.details ? `<div style="font-size:11px;color:#94a3b8;border-top:1px solid #1e293b;padding-top:6px;margin-top:2px;">${inc.details}</div>` : ""}
+                        <div style="font-size:12px;"><span style="color:#64748b;">📍 </span>${escapeHtml(inc.location)}</div>
+                        <div style="font-size:12px;"><span style="color:#64748b;">🏘️ </span>${escapeHtml(inc.barangay)}</div>
+                        <div style="font-size:12px;"><span style="color:#64748b;">🚒 </span>${escapeHtml(inc.responding_unit || "Unassigned")}</div>
+                        ${inc.details ? `<div style="font-size:11px;color:#94a3b8;border-top:1px solid #1e293b;padding-top:6px;margin-top:2px;white-space:pre-line;">${escapeHtml(inc.details)}</div>` : ""}
                     </div>
                 </div>
             `;

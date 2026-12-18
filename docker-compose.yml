@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: cedoc-incident-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cedoc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cedoc_local}
+      POSTGRES_DB: cedoc
+    ports:
+      # Only reachable from this PC (for `npm run dev` and DB tools), not the LAN.
+      # 5440 because 5432-5434 are already used by other databases on this PC.
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - cedoc-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cedoc -d cedoc"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      args:
+        # Read from .env in this folder. Rebuild (`docker compose up -d --build`) after changing it.
+        NEXT_PUBLIC_CARTO_KEY: ${NEXT_PUBLIC_CARTO_KEY:-}
+    image: cedoc-incident-dashboard
+    container_name: cedoc-incident-dashboard
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # Host port defaults to 3001 so it doesn't clash with `npm run dev` on 3000.
+      # Override with APP_PORT, e.g. `$env:APP_PORT=4000; docker compose up -d`.
+      - "${APP_PORT:-3001}:3000"
+    environment:
+      DATABASE_URL: postgres://cedoc:${POSTGRES_PASSWORD:-cedoc_local}@db:5432/cedoc
+      # Ollama running on the Windows host (used for AI report generation)
+      OLLAMA_URL: http://host.docker.internal:11434
+      TZ: Asia/Manila
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  cedoc-pgdata:

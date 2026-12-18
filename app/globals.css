@@ -161,3 +161,144 @@
 .animate-hud-pulse {
   animation: hud-sonar-pulse 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
+/* Dark map without a CARTO key: invert the light OpenStreetMap tiles (see lib/basemap.ts). */
+.basemap-dark {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.6);
+}
+
+/* ---------- Wall dashboard (app/wall) ---------- */
+/* Designed at 1920x1080; on big screens everything scales with the screen. */
+@media (min-width: 1024px) {
+  html:has(.wall-root) {
+    font-size: clamp(11px, min(0.8333vw, 1.4815vh), 22px);
+  }
+}
+/* Darkens the City Hall photo a little so text stays readable. */
+.wall-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(2 6 23 / 0.1), rgb(2 6 23 / 0.38));
+}
+.wall-panel {
+  background: rgb(15 23 42 / 0.8);
+  border: 1px solid rgb(148 163 184 / 0.22);
+  border-radius: 1rem;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgb(2 6 23 / 0.35);
+}
+/* The map panel lets City Hall show around the barangays. */
+.wall-panel.wall-panel-map {
+  background: rgb(11 18 32 / 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+.wall-h {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+}
+.wall-map.leaflet-container {
+  background: transparent;
+  font-family: inherit;
+}
+.leaflet-tooltip.wall-label {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 0 3px #0b1220, 0 0 3px #0b1220, 0 0 6px #0b1220;
+  white-space: nowrap;
+}
+.leaflet-tooltip.wall-label::before,
+.leaflet-tooltip.wall-callout::before {
+  display: none;
+}
+.leaflet-tooltip.wall-callout {
+  background: #0f172a;
+  border: 1.5px solid #dc3c3d;
+  border-radius: 6px;
+  color: #f1f5f9;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  box-shadow: 0 4px 14px rgb(2 6 23 / 0.5);
+}
+.leaflet-tooltip.wall-hover {
+  background: #0f172a;
+  border: 1px solid #334155;
+  color: #f1f5f9;
+  font-weight: 600;
+}
+.wall-pin {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  color: var(--c);
+}
+.wall-pin-dot,
+.wall-pin-ring,
+.wall-pin-pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+}
+.wall-pin-dot {
+  width: 20px;
+  height: 20px;
+  background: var(--c);
+  border: 2.5px solid #0b1220;
+}
+.wall-pin-ring {
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--c);
+  opacity: 0.5;
+}
+.wall-pin-pulse {
+  width: 20px;
+  height: 20px;
+  border: 2px solid currentColor;
+  animation: hud-sonar-pulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-pin-pulse {
+    animation: none;
+    display: none;
+  }
+}
+.wall-popup .leaflet-popup-content-wrapper,
+.wall-popup .leaflet-popup-tip {
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+}
+.wall-popup .leaflet-popup-content {
+  margin: 12px 14px;
+}
+.wall-popup-time {
+  font-size: 11px;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.wall-popup-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 3px 0 5px;
+}
+.wall-popup-meta {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
