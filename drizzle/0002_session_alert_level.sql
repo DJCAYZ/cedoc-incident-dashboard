@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "alert_level" text DEFAULT 'white' NOT NULL;

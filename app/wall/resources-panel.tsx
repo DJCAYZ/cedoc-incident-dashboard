@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { fmt } from "@/lib/time";
 import { Droplets, MapPin, Users, Waves } from "lucide-react";
 import type { DashboardData } from "../actions";
@@ -13,7 +13,7 @@ const SLIDE_MS = 12_000;
 
 type Row = { name: string; out: number; total: number };
 
-/** Pages through `rows` three at a time. */
+/** Pages through `rows`, `size` at a time. */
 function useRotating<T>(rows: T[], size: number, ms: number) {
   const [tick, setTick] = useState(0);
   const pages = Math.max(1, Math.ceil(rows.length / size));
@@ -37,29 +37,60 @@ function Dots({ page, pages }: { page: number; pages: number }) {
   );
 }
 
+function Meter({ row }: { row: Row }) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center justify-between gap-2 text-[0.95rem] font-semibold leading-tight">
+        <span className="truncate">{row.name}</span>
+        <span className="shrink-0 tabular-nums">
+          <b className="text-base">{row.out}</b>
+          <span className="text-slate-400"> / {row.total}</span>
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded bg-slate-800">
+        <i className="block h-full rounded bg-[#338ced]" style={{ width: `${row.total > 0 ? Math.min(100, (row.out / row.total) * 100) : 0}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function ColumnTitle({ children }: { children: ReactNode }) {
+  return <div className="mb-2 flex items-center text-[0.72rem] font-extrabold uppercase tracking-widest text-slate-500">{children}</div>;
+}
+
+/** A short list that pages through on its own when it has more than ROWS entries. */
 function ResourceColumn({ title, rows, empty }: { title: string; rows: Row[]; empty: string }) {
   const { rows: shown, page, pages } = useRotating(rows, ROWS, ROW_PAGE_MS);
   return (
     <div className="min-w-0">
-      <div className="mb-1 flex items-center text-[0.72rem] font-extrabold uppercase tracking-widest text-slate-500">
+      <ColumnTitle>
         {title}
         <Dots page={page} pages={pages} />
+      </ColumnTitle>
+      {rows.length === 0 && <div className="text-sm italic text-slate-500">{empty}</div>}
+      <div className="flex flex-col gap-2.5">
+        {shown.map((r, i) => (
+          <Meter key={`${r.name}-${i}`} row={r} />
+        ))}
       </div>
-      {rows.length === 0 && <div className="pt-2 text-sm italic text-slate-500">{empty}</div>}
-      {shown.map((r) => (
-        <div key={r.name} className="mt-2">
-          <div className="flex items-center justify-between gap-2 text-[0.95rem] font-semibold">
-            <span className="truncate">{r.name}</span>
-            <span className="shrink-0 tabular-nums">
-              <b className="text-base">{r.out}</b>
-              <span className="text-slate-400"> / {r.total}</span>
-            </span>
-          </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded bg-slate-800">
-            <i className="block h-full rounded bg-[#338ced]" style={{ width: `${r.total > 0 ? Math.min(100, (r.out / r.total) * 100) : 0}%` }} />
-          </div>
+    </div>
+  );
+}
+
+/** The vehicles admins chose to show on the wall, all at once and never paged, in as many columns as the panel width allows. */
+function VehicleGrid({ rows }: { rows: Row[] }) {
+  return (
+    <div className="min-w-0">
+      <ColumnTitle>Vehicles</ColumnTitle>
+      {rows.length === 0 ? (
+        <div className="text-sm italic text-slate-500">No vehicles set to show on the wall.</div>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-2.5">
+          {rows.map((r, i) => (
+            <Meter key={`${r.name}-${i}`} row={r} />
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }
@@ -124,12 +155,18 @@ function FloodedAreas({ data }: { data: DashboardData }) {
   );
 }
 
+function Slide({ active, children }: { active: boolean; children: ReactNode }) {
+  return (
+    <div className={`[grid-area:1/1] min-w-0 ${active ? "" : "invisible"}`} aria-hidden={!active}>
+      {children}
+    </div>
+  );
+}
+
 export function ResourcesPanel({ data }: { data: DashboardData }) {
   const personnel: Row[] = data.personnel.map((p) => ({ name: p.agency, out: p.deployed, total: p.deployed + p.available }));
-  const vehicles: Row[] = [
-    ...data.vehicles.map((v) => ({ name: v.name, out: v.active, total: v.total })),
-    ...data.equipment.map((e) => ({ name: e.name, out: e.deployed, total: e.quantity })),
-  ];
+  const vehicles: Row[] = data.vehicles.filter((v) => v.show_on_wall).map((v) => ({ name: v.name, out: v.active, total: v.total }));
+  const equipment: Row[] = data.equipment.map((e) => ({ name: e.name, out: e.deployed, total: e.quantity }));
 
   const slides = data.isWaterEvent ? (["resources", "water", "floods"] as const) : (["resources"] as const);
   const [slideTick, setSlideTick] = useState(0);
@@ -168,14 +205,29 @@ export function ResourcesPanel({ data }: { data: DashboardData }) {
           <span>{hint}</span>
         </div>
       </header>
-      {slide === "resources" && (
-        <div className="grid grid-cols-2 gap-6 px-5 pb-4">
-          <ResourceColumn title="Personnel" rows={personnel} empty="No personnel logged for this event." />
-          <ResourceColumn title={data.equipment.length ? "Vehicles & rescue equipment" : "Vehicles"} rows={vehicles} empty="No vehicles or equipment logged." />
-        </div>
-      )}
-      {slide === "water" && <WaterLevels data={data} />}
-      {slide === "floods" && <FloodedAreas data={data} />}
+      {/* All slides share one grid cell, so the panel keeps the tallest one's height
+          and the Live incidents list above doesn't re-page every time the slide changes. */}
+      <div className="grid">
+        <Slide active={slide === "resources"}>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)] gap-6 px-5 pb-4">
+            <div className="flex min-w-0 flex-col gap-4">
+              <ResourceColumn title="Personnel" rows={personnel} empty="No personnel logged for this event." />
+              {equipment.length > 0 && <ResourceColumn title="Rescue equipment" rows={equipment} empty="" />}
+            </div>
+            <VehicleGrid rows={vehicles} />
+          </div>
+        </Slide>
+        {data.isWaterEvent && (
+          <>
+            <Slide active={slide === "water"}>
+              <WaterLevels data={data} />
+            </Slide>
+            <Slide active={slide === "floods"}>
+              <FloodedAreas data={data} />
+            </Slide>
+          </>
+        )}
+      </div>
     </section>
   );
 }

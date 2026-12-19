@@ -9,6 +9,8 @@ export const sessionsTable = pgTable("sessions", {
   name: text().notNull(),
   type: text().notNull().default('daily'),
   status: text().notNull().default('active'),
+  // Emergency alert level: 'white' | 'yellow' | 'blue' | 'red' (lib/alert-levels.ts)
+  alert_level: text().notNull().default('white'),
   started_at: epochMs().notNull(),
   closed_at: epochMs(),
 });
@@ -46,6 +48,8 @@ export const vehiclesTable = pgTable("vehicles", {
   name: text().notNull(),
   active: integer().notNull().default(0),
   total: integer().notNull().default(0),
+  // Listed under "Resources out" on the wall dashboard. KPI totals count every vehicle.
+  show_on_wall: boolean().notNull().default(true),
 });
 
 // Dynamic water rescue equipment — each row is one item type (e.g. Vest, Helmet, Floater)

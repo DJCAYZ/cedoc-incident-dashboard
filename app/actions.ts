@@ -21,6 +21,7 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 import { DATA_TAG, expireTag } from "@/lib/cache-tags";
 import { CLOSED_STATUS, OPEN_STATUSES, isWaterRelatedEvent } from "@/lib/incidents";
 import { TIME_ZONE } from "@/lib/time";
+import { isAlertLevel, type AlertLevel } from "@/lib/alert-levels";
 
 export type InsertIncident = typeof incidentsTable.$inferInsert;
 export type Incident = typeof incidentsTable.$inferSelect;
@@ -94,6 +95,16 @@ export async function updateSessionName(id: number, name: string) {
   await db
     .update(sessionsTable)
     .set({ name })
+    .where(eq(sessionsTable.id, id));
+  revalidateAll();
+}
+
+export async function setSessionAlertLevel(id: number, level: AlertLevel) {
+  await requireAdmin();
+  if (!isAlertLevel(level)) throw new Error("Unknown alert level");
+  await db
+    .update(sessionsTable)
+    .set({ alert_level: level })
     .where(eq(sessionsTable.id, id));
   revalidateAll();
 }
@@ -264,11 +275,11 @@ export async function addVehicle(name: string, active: number, total: number) {
   revalidateAll();
 }
 
-export async function updateVehicle(id: number, active: number, total: number) {
+export async function updateVehicle(id: number, active: number, total: number, showOnWall: boolean) {
   await requireAdmin();
   await db
     .update(vehiclesTable)
-    .set({ active, total })
+    .set({ active, total, show_on_wall: showOnWall })
     .where(eq(vehiclesTable.id, id));
   revalidateAll();
 }
@@ -581,7 +592,7 @@ const loadDashboard = unstable_cache(
       loadedAt: Date.now(),
     };
   },
-  ["dashboard-v1"],
+  ["dashboard-v3"], // bump when the cached shape changes (v2: vehicles.show_on_wall, v3: sessions.alert_level)
   { tags: [DATA_TAG], revalidate: 3600 }
 );
 

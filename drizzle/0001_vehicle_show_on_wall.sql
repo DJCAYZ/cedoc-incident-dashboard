@@ -1,0 +1,1 @@
+ALTER TABLE "vehicles" ADD COLUMN "show_on_wall" boolean DEFAULT true NOT NULL;

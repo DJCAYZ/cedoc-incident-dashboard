@@ -60,8 +60,9 @@ export function ResourceForm({
 
   // --- Vehicles State ---
   const [vehicles, setVehicles] = useState<
-    { id: number; name: string; active: number | ""; total: number | "" }[]
+    { id: number; name: string; active: number | ""; total: number | ""; show_on_wall: boolean }[]
   >(initialVehicles.map((v) => ({ ...v })));
+  const shownOnWall = vehicles.filter((v) => v.show_on_wall).length;
   const [newVehicleName, setNewVehicleName] = useState("");
   const [isSavingVehicles, setIsSavingVehicles] = useState(false);
   const [vehicleMsg, setVehicleMsg] = useState("");
@@ -102,7 +103,7 @@ export function ResourceForm({
     setIsSavingVehicles(true);
     try {
       for (const v of vehicles) {
-        await updateVehicle(v.id, Number(v.active || 0), Number(v.total || 0));
+        await updateVehicle(v.id, Number(v.active || 0), Number(v.total || 0), v.show_on_wall);
       }
       setVehicleMsg("✓ Saved");
       setTimeout(() => setVehicleMsg(""), 2000);
@@ -190,11 +191,18 @@ export function ResourceForm({
             <Truck size={18} className="text-emerald-400" />
             <span>Vehicle Resources</span>
           </h2>
-          {vehicleMsg && (
-            <span className="text-xs bg-emerald-500/10 text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-500/20 animate-pulse">
-              {vehicleMsg}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {vehicles.length > 0 && (
+              <span className="text-xs font-semibold text-slate-400">
+                {shownOnWall} of {vehicles.length} on wall
+              </span>
+            )}
+            {vehicleMsg && (
+              <span className="text-xs bg-emerald-500/10 text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-500/20 animate-pulse">
+                {vehicleMsg}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -249,6 +257,32 @@ export function ResourceForm({
                     className="bg-slate-950 border border-slate-800 text-white rounded-lg p-1.5 text-center text-sm font-bold focus:ring-2 focus:ring-blue-600 focus:outline-none w-full min-w-[60px]"
                   />
                 </div>
+              </div>
+              <div className="flex flex-col items-center gap-0.5">
+                <span className="text-[9px] text-slate-500 uppercase tracking-wider font-bold" aria-hidden>
+                  Wall
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={v.show_on_wall}
+                  aria-label={`Show ${v.name} on the wall dashboard`}
+                  title={v.show_on_wall ? "Shown on the wall dashboard" : "Hidden from the wall dashboard"}
+                  onClick={() =>
+                    setVehicles((prev) =>
+                      prev.map((item) => (item.id === v.id ? { ...item, show_on_wall: !item.show_on_wall } : item))
+                    )
+                  }
+                  className={`relative h-8.5 w-13 rounded-full border transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+                    v.show_on_wall ? "bg-emerald-600/80 border-emerald-500/60" : "bg-slate-800 border-slate-700"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-white shadow transition-all ${
+                      v.show_on_wall ? "left-5.75" : "left-0.75"
+                    }`}
+                  />
+                </button>
               </div>
               <button
                 type="button"

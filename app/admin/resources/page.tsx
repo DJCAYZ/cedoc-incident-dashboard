@@ -15,7 +15,7 @@ export default async function ResourcesPage() {
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-[1.35rem] font-extrabold">Resources</h1>
-        <p className="text-sm text-slate-400">Vehicles, rescue equipment and personnel. The wall dashboard shows these under Resources out.</p>
+        <p className="text-sm text-slate-400">Vehicles, rescue equipment and personnel. The wall dashboard shows these under Resources out; only vehicles switched on under Wall are listed there.</p>
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <ResourceForm initialVehicles={vehicles} initialEquipment={equipment} />

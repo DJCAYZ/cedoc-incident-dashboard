@@ -3,8 +3,63 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { createEventSession, closeSession, updateSessionName, Session } from "../actions";
+import { createEventSession, closeSession, updateSessionName, setSessionAlertLevel, Session } from "../actions";
 import { Activity, ShieldAlert, Plus, Edit2, Check, X } from "lucide-react";
+import { ALERT_LEVELS, ALERT_LEVEL_INFO, alertLevel, type AlertLevel } from "@/lib/alert-levels";
+
+/** Sets the event's emergency alert level, which the wall dashboard shows in its header. */
+function AlertLevelPicker({ session }: { session: Session }) {
+    const router = useRouter();
+    const [pending, setPending] = useState<AlertLevel | null>(null);
+    const current = alertLevel(session.alert_level);
+    const shown = pending ?? current;
+
+    const choose = async (level: AlertLevel) => {
+        if (level === current || pending) return;
+        const info = ALERT_LEVEL_INFO[level];
+        if (!confirm(`Set "${session.name}" to ${info.color} Alert (${info.name})? The wall dashboard will show it.`)) return;
+        setPending(level);
+        try {
+            await setSessionAlertLevel(session.id, level);
+            router.refresh();
+        } catch (error) {
+            console.error("Failed to set alert level", error);
+            alert("Couldn't change the alert level. Please try again.");
+        } finally {
+            setPending(null);
+        }
+    };
+
+    return (
+        <div className="flex items-center gap-3">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 shrink-0">Alert level</span>
+            <div role="radiogroup" aria-label={`Alert level for ${session.name}`} className="grid flex-1 grid-cols-4 gap-1.5">
+                {ALERT_LEVELS.map((level) => {
+                    const info = ALERT_LEVEL_INFO[level];
+                    const on = shown === level;
+                    return (
+                        <button
+                            key={level}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            disabled={pending !== null}
+                            onClick={() => choose(level)}
+                            title={`${info.color} Alert · ${info.name}: ${info.threat}`}
+                            className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-wide transition-colors cursor-pointer disabled:cursor-wait ${
+                                on ? "shadow-lg" : "border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                            }`}
+                            style={on ? { background: info.bg, color: info.fg, borderColor: info.bg } : undefined}
+                        >
+                            {!on && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: info.bg }} aria-hidden />}
+                            {info.color}
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
 
 export function SessionManager({ activeSessions }: { activeSessions: Session[] }) {
     const router = useRouter();
@@ -85,7 +140,8 @@ export function SessionManager({ activeSessions }: { activeSessions: Session[] }
             {activeSessions.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {activeSessions.map(session => (
-                        <div key={session.id} className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex justify-between items-center hover:border-slate-700 transition-all duration-200 shadow-lg">
+                        <div key={session.id} className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex flex-col gap-3.5 hover:border-slate-700 transition-all duration-200 shadow-lg">
+                          <div className="flex justify-between items-center gap-3">
                             <div className="flex items-center gap-3">
                                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping absolute"></div>
                                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
@@ -124,6 +180,8 @@ export function SessionManager({ activeSessions }: { activeSessions: Session[] }
                             >
                                 Close Event
                             </Button>
+                          </div>
+                          <AlertLevelPicker session={session} />
                         </div>
                     ))}
                 </div>

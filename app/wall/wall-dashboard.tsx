@@ -27,6 +27,7 @@ import { SeverityLabel } from "@/components/severity";
 import { LiveIncidents } from "./live-incidents";
 import { ResourcesPanel } from "./resources-panel";
 import { DirectivesBar } from "./directives";
+import { AlertBadge } from "./alert-badge";
 import { BARANGAY_RAMP } from "./wall-ramp";
 
 const WallMap = dynamic(() => import("./wall-map"), { ssr: false });
@@ -75,6 +76,7 @@ export function WallDashboard({ sessions, user }: { sessions: Session[]; user: W
             CEDOC
           </Link>
           <EventPicker sessions={sessions} session={session} onChange={chooseSession} />
+          {data && <AlertBadge level={data.session.alert_level} />}
           <span className="hidden truncate text-[0.95rem] font-semibold text-slate-400 xl:inline">
             Event started {fmt(session.started_at, "MMM D, h:mm A")}
           </span>
