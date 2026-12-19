@@ -29,6 +29,7 @@ import { ResourcesPanel } from "./resources-panel";
 import { DirectivesBar } from "./directives";
 import { AlertBadge } from "./alert-badge";
 import { BARANGAY_RAMP } from "./wall-ramp";
+import wallBackground from "./mmff-52-bg.webp";
 
 const WallMap = dynamic(() => import("./wall-map"), { ssr: false });
 const FullMap = dynamic(() => import("../incident-map").then((m) => m.IncidentMap), { ssr: false });
@@ -67,9 +68,11 @@ export function WallDashboard({ sessions, user }: { sessions: Session[]; user: W
 
   return (
     <div className="wall-root relative flex min-h-screen flex-col gap-4 p-3 text-white lg:fixed lg:inset-0 lg:grid lg:min-h-0 lg:grid-rows-[4.25rem_7.4rem_minmax(0,1fr)_3.1rem] lg:px-6 lg:py-5">
+      <div className="wall-bg" style={{ backgroundImage: `url(${wallBackground.src})` }} aria-hidden />
       <div className="wall-scrim" aria-hidden />
 
-      <header className="wall-panel relative flex flex-wrap items-center justify-between gap-3 px-5 py-2">
+      {/* z-30: each blurred panel is its own layer, so the header must sit above the panels after it or its Menu dropdown hides behind them. */}
+      <header className="wall-panel relative z-30 flex flex-wrap items-center justify-between gap-3 px-5 py-2">
         <div className="flex min-w-0 items-center gap-5">
           <Link href="/" className="flex items-center gap-3 text-[1.9rem] font-black tracking-[0.18em]">
             <span className="h-3 w-3 rounded-full bg-[#dc3c3d] shadow-[0_0_0_6px_rgba(220,60,61,.18)]" aria-hidden />

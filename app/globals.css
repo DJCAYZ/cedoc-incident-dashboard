@@ -173,7 +173,17 @@
     font-size: clamp(11px, min(0.8333vw, 1.4815vh), 22px);
   }
 }
-/* Darkens the City Hall photo a little so text stays readable. */
+/* The wall's own background (the MMFF 52 poster), over the site-wide City Hall photo. */
+.wall-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+/* Darkens the background a little so text stays readable. */
 .wall-scrim {
   position: fixed;
   inset: 0;
@@ -181,19 +191,18 @@
   pointer-events: none;
   background: linear-gradient(180deg, rgb(2 6 23 / 0.1), rgb(2 6 23 / 0.38));
 }
+/* The poster is busy and bright: panels blur it hard so its lettering never competes with the data. */
 .wall-panel {
-  background: rgb(15 23 42 / 0.8);
+  background: rgb(15 23 42 / 0.76);
   border: 1px solid rgb(148 163 184 / 0.22);
   border-radius: 1rem;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(24px);
   box-shadow: 0 10px 30px rgb(2 6 23 / 0.35);
 }
-/* The map panel lets City Hall show around the barangays. */
+/* The map panel lets a softened background show around the barangays. */
 .wall-panel.wall-panel-map {
-  background: rgb(11 18 32 / 0.55);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgb(11 18 32 / 0.6);
+  backdrop-filter: blur(12px);
 }
 .wall-h {
   font-size: 1rem;
